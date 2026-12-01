@@ -250,25 +250,28 @@ aggregate-helper(file_fields=, stage_field=, stage_transformer=, directory_field
     stage_transformer=${stage_transformer:-$(lambda-identity)}
     assert-array inputs
     source-lambda "$stage_transformer"
-    source_transformer="$(lambda value "\"\$stage_transformer\" \$(basename \$(dirname \$value))")"
-    csv_files=()
+    local command=(python3 "$SRC_DIRECTORY/docker/util/aggregate.py" tables
+        --source-field "$stage_field"
+        --file-fields "$file_fields"
+        --directory-field "$directory_field"
+        --path-separator "$PATH_SEPARATOR")
+    local csv_files=() stage
     for stage in "${inputs[@]}"; do
         csv_files+=("$(input-directory "$stage")/$OUTPUT_FILE_PREFIX.csv")
+        if [[ -n $stage_field ]]; then
+            command+=("--source-value=$("$stage_transformer" "$stage")")
+        fi
     done
-    aggregate-tables "$stage_field" "$source_transformer" "${csv_files[@]}" > "$(output-csv)"
+    "${command[@]}" --files "${csv_files[@]}" > "$(output-csv)"
     for stage in "${inputs[@]}"; do
-        while IFS= read -r -d $'\0' file; do
-            mv "$file" "$(output-path "$("$stage_transformer" "$stage")" "${file#"$(input-directory "$stage")/"}")"
-        done < <(find "$(input-directory "$stage")" -type f \
-            ! -name "$STAGE_STARTED_FILE" \
-            ! -name "$STAGE_DONE_FILE" \
-            -print0)
-        find "$(input-directory "$stage")" -type d -empty -delete 2>/dev/null || true
+        python3 "$SRC_DIRECTORY/docker/util/aggregate.py" move \
+            --source "$(input-directory "$stage")" \
+            --output "$(output-directory)" \
+            --prefix "$("$stage_transformer" "$stage")" \
+            --path-separator "$PATH_SEPARATOR" \
+            --exclude "$STAGE_STARTED_FILE" \
+            --exclude "$STAGE_DONE_FILE"
     done
-    tmp=$(mktemp)
-    mutate-table-field "$(output-csv)" "$file_fields" "$directory_field" "$(lambda value,context_value echo "\$context_value\$PATH_SEPARATOR\$value")" > "$tmp"
-    cp "$tmp" "$(output-csv)"
-    rm-safe "$tmp"
 }
 
 # merges the output files of two or more input stages in a new stage

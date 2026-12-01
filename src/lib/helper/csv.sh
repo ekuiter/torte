@@ -8,27 +8,6 @@ diff-fields(first_file, second_file, flags=-12) {
         <(head -n1 < "$second_file" | tr , "\n" | sort)
 }
 
-# returns common fields of any number of CSV files
-common-fields(files...) {
-    assert-array files
-    if [[ ${#files[@]} -eq 1 ]]; then
-        head -n1 < "${files[0]}" | tr , "\n" | sort
-        return
-    fi
-    local tmp_1
-    tmp_1=$(mktemp)
-    local tmp_2
-    tmp_2=$(mktemp)
-    cat "${files[0]}" > "$tmp_1"
-    while [[ ${#files[@]} -ge 2 ]]; do
-        files=("${files[@]:1}")
-        diff-fields "$tmp_1" "${files[0]}" | tr "\n" , > "$tmp_2"
-        cat "$tmp_2" > "$tmp_1"
-    done
-    tr , "\n" < "$tmp_1"
-    rm-safe "$tmp_1" "$tmp_2"
-}
-
 # joins two CSV files on the first n fields (right outer join: all rows from second file are kept)
 # assumes that the first line contains a header and that the string '###' is not used
 join-tables-by-prefix(first_file, second_file, n=1) {
@@ -93,71 +72,6 @@ join-tables(files...) {
     done
     cat "$tmp_1"
     rm-safe "$tmp_1" "$tmp_2"
-}
-
-# aggregates any number of CSV files, keeping common fields and adding an aggregate column
-aggregate-tables(source_field=, source_transformer=, files...) {
-    source_transformer=${source_transformer:-$(lambda-identity)}
-    assert-array files
-    local common_fields
-    source-lambda "$source_transformer"
-    readarray -t common_fields < <(common-fields "${files[@]}")
-    if [[ -z "${common_fields[*]}" ]]; then
-        error "Expected at least one common field."
-    fi
-    echo -n "$(to-list common_fields)"
-    if [[ -n "$source_field" ]]; then
-        echo ",$source_field"
-    else
-        echo
-    fi
-    local file
-    for file in "${files[@]}"; do
-        while read -r line; do
-            local common_field
-            for common_field in "${common_fields[@]}"; do
-                if [[ "$common_field" != "${common_fields[0]}" ]]; then
-                    echo -n ,
-                fi
-                echo -n "$(echo "$line" | cut -d, -f"$(table-field-index "$file" "$common_field")")"
-            done
-            if [[ -n "$source_field" ]]; then
-                echo -n ,
-                "$source_transformer" "$file"
-            else
-                echo
-            fi
-        done < <(tail -n+2 < "$file")
-    done
-}
-
-# mutates a field in a CSV file
-mutate-table-field(file, mutated_fields=, context_field=, field_transformer=) {
-    field_transformer=${field_transformer:-$(lambda-identity)}
-    to-array mutated_fields
-    local fields
-    fields=$(head -n1 "$file")
-    to-array fields
-    source-lambda "$field_transformer"
-    to-list fields
-    while read -r line; do
-        new_line=""
-        local current_field
-        for current_field in "${fields[@]}"; do
-            local value
-            value=$(echo "$line" | cut -d, -f"$(table-field-index "$file" "$current_field")")
-            if array-contains "$current_field" "${mutated_fields[@]}"; then
-                local context_value=""
-                if [[ -n $context_field ]]; then
-                    context_value=$(echo "$line" | cut -d, -f"$(table-field-index "$file" "$context_field")")
-                fi
-                new_line+="$("$field_transformer" "$value" "$context_value"),"
-            else
-                new_line+="$value,"
-            fi
-        done
-        echo "${new_line::-1}"
-    done < <(tail -n+2 < "$file")
 }
 
 # gets the index of a named field in a CSV file
