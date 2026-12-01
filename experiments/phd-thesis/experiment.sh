@@ -170,12 +170,19 @@ experiment-test-systems(__NO_CI__) {
 # define the stages of the experiment, which are executed in order for each pass
 experiment-stages() {
     local extract_timeout=1200 # timeout for feature-model extraction in seconds
+    local extract_iterations=1 # default number of iterations for feature-model extraction
+    if in-pass 5a-scalability-linux || in-pass 5b-scalability-other; then
+        extract_iterations=3 # some SAT solvers are sensitive to clause order
+    fi
 
     if ! in-first-pass; then
         # we can reuse these stages in later passes for a considerable speedup
         reuse-stage-from-previous-pass --stage clone-systems
         reuse-stage-from-previous-pass --stage read-statistics
-        reuse-stage-from-previous-pass --stage extract-kconfig-models --will-resume y
+        reuse-stage-from-previous-pass \
+            --stage extract-kconfig-models \
+            --will-resume y \
+            --exclude 5a-scalability-linux 5b-scalability-other
     fi
 
     # first, clone the repositories of all analyzed systems
@@ -186,8 +193,8 @@ experiment-stages() {
 
     # extract all feature models requested in experiment-systems()
     extract-kconfig-models \
-        --with-kconfigreader y \
-        --with-kclause y \
+        --with-kconfigreader "$extract_iterations" \
+        --with-kclause "$extract_iterations" \
         --timeout "$extract_timeout" \
         --date-prefix "$(date-format time)"
     join-into read-statistics extract-kconfig-models

@@ -526,9 +526,18 @@ reuse-stage-from-pass(stage, pass, will_resume=) {
     log "" "$(echo-done)"
 }
 
-# reuses a completed stage from the pass immediately preceding the active pass
-reuse-stage-from-previous-pass(stage, will_resume=) {
+# reuses a completed stage from the nearest preceding pass that is not excluded
+# excluded passes do not reuse this stage and need to create it themselves
+reuse-stage-from-previous-pass(stage, will_resume=, exclude...) {
+    if array-contains "$PASS" "${exclude[@]}"; then
+        return 0
+    fi
+
     local pass
     pass=$(previous-pass) || return
-    reuse-stage-from-pass --stage "$stage" --pass "$pass" --will-resume "$will_resume"
+    while array-contains "$pass" "${exclude[@]}"; do
+        [[ $pass == "${PASSES[0]}" ]] && return 0
+        pass=$(PASS=$pass previous-pass) || return
+    done
+    reuse-stage-from-pass "$stage" "$pass" "$will_resume"
 }
