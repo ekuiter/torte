@@ -195,13 +195,12 @@ experiment-stages() {
     # move on to the specific computations of each individual pass (implemented below)
     experiment-stages-"$PASS"
 
-    # finally, execute the Jupyter notebook of the current pass to generate plots and tables
-    # run-jupyter-notebook --payload-file "$PASS.ipynb"
+    # finally, execute the chapter notebook to generate plots and tables
     # run-jupyter-notebook \
     #     --input transform=transform-to-dimacs,sat=solve-sat,sharp=solve-sharp-sat \
     #     --payload-file evaluation.ipynb
     # run-jupyter-notebook \
-    #     --input read-linux-architectures=read-linux-architectures,read-linux-configs=read-linux-configs,kconfig=extract-kconfig-models,model_to_uvl_featureide=transform-to-uvl,model_to_smt_z3=transform-to-dimacs,dimacs=transform-to-dimacs,backbone-dimacs=transform-dimacs-to-backbone-dimacs,solve_model-count=solve-sharp-sat,compute-linux-feature-statistics=compute-linux-feature-statistics \
+    #     --input read-linux-architectures=read-linux-architectures,read-configs=read-configs,kconfig=extract-kconfig-models,model_to_uvl_featureide=transform-to-uvl,model_to_smt_z3=transform-to-dimacs,dimacs=transform-to-dimacs,backbone-dimacs=transform-dimacs-to-backbone-dimacs,solve_model-count=solve-sharp-sat,compute-feature-statistics=compute-feature-statistics \
     #     --payload-file evaluation.ipynb
     # run-jupyter-notebook \
     #     --input dimacs=transform-to-dimacs,solve_model-satisfiable=solve-sat \
@@ -246,7 +245,7 @@ experiment-stages-3b-transformation() {
         sat-competition/23-sbva_cadical.sh,solver,sat
         sat-competition/24-kissat-sc2024,solver,sat
         sat-competition/25-AE_kissat2025_MAB,solver,sat
-        sat-competition/26-satsuma-iter-kissat.sh,solver.24,sat
+        sat-competition/26-lymphosat.sh,solver.lymphosat,sat
         other/SAT4J.235.sh,solver,sat
     )
 
@@ -384,6 +383,7 @@ experiment-stages-4b-configurability-other() {
 }
 
 experiment-stages-5-scalability(is_linux) {
+    local transform_timeout=600 # timeout for CNF transformation in seconds
     local solve_timeout=300 # timeout for SAT solvers in seconds (rarely needed)
     local iterations=3 # number of iterations for extraction and transformation
     local solve_iterations=3 # number of iterations for SAT solving
@@ -413,7 +413,7 @@ experiment-stages-5-scalability(is_linux) {
         sat-competition/23-sbva_cadical.sh,solver,sat
         sat-competition/24-kissat-sc2024,solver,sat
         sat-competition/25-AE_kissat2025_MAB,solver,sat
-        sat-competition/26-satsuma-iter-kissat.sh,solver.24,sat
+        sat-competition/26-lymphosat.sh,solver.lymphosat,sat
         other/SAT4J.210.sh,solver,sat
         other/SAT4J.231.sh,solver,sat
         other/SAT4J.235.sh,solver,sat
@@ -450,6 +450,7 @@ experiment-stages-5-scalability(is_linux) {
     transform-to-dimacs \
         --with-kconfigreader "$iterations" \
         --with-z3 y \
+        --timeout "$transform_timeout" \
         --jobs "$JOBS_HARD"
     join-into extract-kconfig-models transform-to-dimacs
 
