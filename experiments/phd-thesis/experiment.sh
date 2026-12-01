@@ -179,6 +179,8 @@ experiment-stages() {
         # we can reuse these stages in later passes for a considerable speedup
         reuse-stage-from-previous-pass --stage clone-systems
         reuse-stage-from-previous-pass --stage read-statistics
+        # --will-resume causes recomputation of the necessary models for the current pass
+        # --exclude forces iterated re-extraction for scalability experiments
         reuse-stage-from-previous-pass \
             --stage extract-kconfig-models \
             --will-resume y \
