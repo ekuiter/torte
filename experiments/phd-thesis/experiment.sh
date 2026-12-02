@@ -17,7 +17,7 @@ TORTE_REVISION=main; [[ $TOOL != torte ]] && builtin source /dev/stdin <<<"$(cur
 PASSES=(3a-extraction 3b-transformation \
     4a-configurability-linux 4b-configurability-other \
     5a-scalability-linux 5b-scalability-other \
-    6-differencing)
+    6-differences)
 
 # these are all the systems we analyze (although not every pass analyzes every system)
 # for reproducibility, we specify the latest release (for tags) and commit (for sampling) as of 2026-10-27
@@ -154,7 +154,7 @@ experiment-systems() {
                     } | git-last-revision-per-year --system "$system" --from 2002 --to 2026)"
             fi
         done
-    elif in-pass 6-differencing; then
+    elif in-pass 6-differences; then
         # analyze all tagged neighboring-revision pairs, if any, or use a yearly sample
         for system_spec in "${SYSTEMS_SPECS[@]}"; do
             IFS=, read -r system to branch latest_extracted <<< "$system_spec"
@@ -480,7 +480,7 @@ experiment-stages-5b-scalability-other() {
     experiment-stages-5-scalability --is-linux n
 }
 
-experiment-stages-6-differencing() {
+experiment-stages-6-differences() {
     local diff_iterations=3
     local diff_timeout=300
     local diff_attempts=3
