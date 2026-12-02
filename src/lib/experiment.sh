@@ -84,6 +84,8 @@ should-skip(function=, argument=, system=, revision=, file=) {
 # this is also useful to temporarily disable certain actions without having to modify the experiment file itself
 # the special "comment" field can be used to add human-readable comments to each restriction line (e.g., to add a rationale)
 # fields are matched using Bash's ==, so glob patterns are supported (e.g., to match only a major revision of a system)
+# * matches any sequence of characters, including an empty string
+# a leading != negates the pattern (e.g., !=linux or !=v6.*)
 # no subshells are spawned by the generated function, to ensure maximum performance
 # this mechanism resembles query-by-example (QBE) in that we list specific interactions to filter out
 # it also resembles aspect-oriented programming (AOP) in that we define "pointcuts" (restrictions) and "weave" them in at compile time
@@ -98,6 +100,8 @@ should-skip(function=, argument=, system=, revision=, file=) {
 # ,solve-emse-2023-d4,,,,,transform-to-dimacs-with-kconfigreader/*,skip model counting for Plaisted-Greenbaum transformation
 # ,,solve-file,"core -"*,,,,skip all core feature queries (this requires quotes because of the dash)
 # ,,solve-file,*FEATURE_NAME*,,,,skip all queries related to a specific feature
+# ,solve-*,,,!=linux,,,skip solver stages for systems other than Linux
+# ,transform-*,,,,!=v6.*,,skip transformations for revisions outside v6.*
 compile-restrictions(restrictions_file) {
     if [[ ! -f $restrictions_file ]]; then
         error "Cannot compile restrictions: file $restrictions_file does not exist."
@@ -108,7 +112,7 @@ compile-restrictions(restrictions_file) {
         while IFS= read -r row || [[ -n $row ]]; do
             echo -n "    if true"
             for col in $(echo "$header" | tr , "\n"); do
-                local value
+                local value operator
                 value=$(echo "$row" | cut -d, -f"$(table-field-index "$restrictions_file" "$col")")
                 if [[ $col == comment ]]; then
                     continue
@@ -120,7 +124,15 @@ compile-restrictions(restrictions_file) {
                     col=INSIDE_STAGE
                 fi
                 if [[ -n $value ]]; then
-                    echo -n " && [[ \$$col == $value ]]"
+                    operator='=='
+                    if [[ $value == '!='* ]]; then
+                        operator='!='
+                        value=${value#!=}
+                        if [[ -z $value ]]; then
+                            value='""'
+                        fi
+                    fi
+                    echo -n " && [[ \$$col $operator $value ]]"
                 fi
             done
             echo "; then return 0; fi"
