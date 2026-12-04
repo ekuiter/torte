@@ -1,8 +1,8 @@
-import os
-import glob
+from pathlib import Path
 
-# Execute all python files in the evaluation directory
-eval_dir = os.path.join(os.getenv('DOCKER_SRC_DIRECTORY', '../../src'), 'evaluation')
-for py_file in glob.glob(os.path.join(eval_dir, '*.py')):
-    if not py_file.endswith('main.py'):  # Don't execute self
-        exec(open(py_file).read(), globals())
+def load_evaluation(namespace):
+    """Load shared helpers into a notebook's namespace."""
+    directory = Path(__file__).resolve().parent
+    namespace['_eval_directory'] = directory
+    for module in ['imports', 'stage', 'data', 'plot', 'stats', 'features']:
+        exec((directory / f'{module}.py').read_text(encoding='utf-8'), namespace)

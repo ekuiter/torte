@@ -157,6 +157,6 @@ experiment-stages() {
     aggregate --output solve-sharp-sat --inputs "${sharp_sat_solve_stages[@]}"
 
     run-jupyter-notebook \
-        --input transform=transform-to-dimacs,sat=solve-sat,sharp=solve-sharp-sat \
+        --input transform-to-dimacs,solve-sat,solve-sharp-sat \
         --payload-file evaluation.ipynb
 }

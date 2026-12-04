@@ -311,10 +311,12 @@ parse-result-sharp-sat-mcc22(output_log) {
     echo "${model_count_int:-NA}"
 }
 
-# runs a Jupyter notebook and stores its converts its results into an HTML file
+# runs a Jupyter notebook and stores its results and named figures in the stage output
 run-jupyter-notebook(payload_file, to=html, options=) {
     export PYDEVD_DISABLE_FILE_VALIDATION=1
     export DOCKER_SRC_DIRECTORY
+    export FIGURES="$(output-directory)/figures"
+    export PLOTLY_RENDERER=notebook
     jupyter nbconvert --to "$to" ${options:+"$options"} --execute --output-dir "$(output-directory)" "$SRC_EXPERIMENT_DIRECTORY/$payload_file"
 }
 

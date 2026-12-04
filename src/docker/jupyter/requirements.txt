@@ -1,0 +1,15 @@
+# notebook execution, kernels, and html templates are supplied by the jupyter base image
+# interactive charts; the minimum supports kaleido v1
+plotly>=6.1.1,<7
+# static figure exports such as pdf and png; requires chrome or chromium
+kaleido>=1,<2
+# build-time chromium installation for kaleido on amd64 and arm64
+playwright>=1.49,<2
+# csv loading, dataframe transformations, and result tables
+pandas>=2.2,<4
+# arrays, logarithms, percentiles, and other numerical calculations
+numpy>=1.26,<3
+# statistical tests, correlations, and regressions
+scipy>=1.13,<2
+# ols trendlines in plotly charts
+statsmodels>=0.14,<1

@@ -3,8 +3,9 @@
 
 Assisted-by: LLM
 
-The script treats ``(system, revision, architecture, extractor)`` as one model
-observation.  For every observation it combines five kinds of input:
+The script treats each ``model_file`` as one model observation, retaining its
+system, revision, architecture, and extractor. For every observation it combines
+five kinds of input:
 
 * the extracted model and its extractor-produced ``.features`` file;
 * the system's known configuration options and their inferred Kconfig types;
@@ -19,7 +20,8 @@ Jaccard similarities, changes between revisions, and agreement between
 extractors.  It writes one primary CSV plus smaller diagnostic and lookup CSVs
 to ``--output``.  The implementation is system-independent; Linux-specific
 details, such as real architecture names and its config/type table, arrive in
-the input-stage CSVs.
+the input-stage CSVs. Revision totals union the available architecture feature
+sets, including revisions where some architectures have no usable feature data.
 
 The command-line arguments point to stage directories, not individual files:
 
@@ -50,7 +52,7 @@ they have no feature artifacts to summarize.
 
 Output files:
 
-* ``output.csv``: counts and similarities per model observation;
+* ``output.csv``: counts and similarities per model observation, identified by ``model_file``;
 * ``output.extractor-comparison.csv``: agreement for matching extractors;
 * ``output.configs-configurable.csv``: known configs with a configurable flag;
 * ``output.feature-type-statistics.csv``: classifications grouped by type;
@@ -377,8 +379,8 @@ def revision_change_counts(total_features_by_revision_extractor):
         last_total = None
         for revision in sorted(revisions, key=version_key):
             current_total = total_features_by_revision_extractor[(system, extractor, revision)]
-            added = current_total - last_total if last_total is not None else None
-            removed = last_total - current_total if last_total is not None else None
+            added = current_total - last_total if last_total else None
+            removed = last_total - current_total if last_total else None
             changes[(system, extractor, revision)] = (
                 count_or_nan(added, 0),
                 count_or_nan(removed, 0),
@@ -545,7 +547,7 @@ def main():
     )
     previous_features = defaultdict(dict)
     total_features_by_revision_extractor = defaultdict(set)
-    incomplete_total_features = set()
+    incomplete_revisions = set()
     total_feature_variables_by_revision_extractor = defaultdict(set)
 
     # Sorting makes the "previous revision" calculation deterministic.  Each
@@ -615,7 +617,7 @@ def main():
             core_features = None
             unconstrained_features = unconstrained_feature_variables & config_features
             constrained_features = None
-            incomplete_total_features.add((system, extractor, revision))
+            incomplete_revisions.add((system, extractor, revision))
         feature_sets_by_system[system]["unconstrained"].update(unconstrained_features)
         if feature_data_available:
             feature_sets_by_system[system]["core"].update(core_features)
@@ -664,6 +666,7 @@ def main():
             "extractor": extractor,
             "revision": revision,
             "architecture": architecture,
+            "model_file": model_file,
             "extracted_features_jaccard": jaccard(extracted_features, features) if feature_data_available else "",
             "all_variables_jaccard": jaccard(all_variables, features) if feature_data_available else "",
             "variables_jaccard": jaccard(variables, features) if feature_data_available else "",
@@ -702,20 +705,15 @@ def main():
         if args.log_models:
             print(f"end\t{model_file}", flush=True)
 
-    # Add architecture unions after all model rows of a revision are known.
+    # missing architectures contribute no features to the observed revision union
     for row in rows:
         key = (row["system"], row["extractor"], row["revision"])
         total_features = total_features_by_revision_extractor[key]
-        row["#total_features"] = "" if key in incomplete_total_features else count_or_nan(total_features, 1)
+        row["#total_features"] = count_or_nan(total_features, 1)
 
     # Compute additions/removals again at revision level, this time over the
     # union of architectures rather than one architecture at a time.
-    complete_total_features = {
-        key: values
-        for key, values in total_features_by_revision_extractor.items()
-        if key not in incomplete_total_features
-    }
-    total_changes = revision_change_counts(complete_total_features)
+    total_changes = revision_change_counts(total_features_by_revision_extractor)
     for row in rows:
         added, removed = total_changes.get(
             (row["system"], row["extractor"], row["revision"]),
@@ -727,7 +725,7 @@ def main():
     # Report known configs absent from KClause's complete variable union.  These
     # are diagnostics for investigation, not automatically extraction errors.
     for (system, revision), config_features in configs_by_revision.items():
-        if (system, KCLAUSE_EXTRACTOR, revision) in incomplete_total_features:
+        if (system, KCLAUSE_EXTRACTOR, revision) in incomplete_revisions:
             continue
         kclause_variables = total_feature_variables_by_revision_extractor.get(
             (system, KCLAUSE_EXTRACTOR, revision), set()
@@ -748,7 +746,7 @@ def main():
 
     # output.csv is the main per-model table.  The remaining files are focused
     # tables used by specific notebook analyses or to diagnose missing names.
-    write_csv(args.output / "output.csv", rows, ["system", "extractor", "revision", "architecture", *STAT_COLUMNS, *COUNT_COLUMNS])
+    write_csv(args.output / "output.csv", rows, ["system", "extractor", "revision", "architecture", "model_file", *STAT_COLUMNS, *COUNT_COLUMNS])
     write_csv(args.output / "output.extractor-comparison.csv", comparable, ["system", "revision", "architecture", "extractor_jaccard"])
     write_csv(args.output / "output.potential-misses-grep.csv", system_feature_rows(potential_misses_grep), ["system", "config"])
     write_csv(args.output / "output.potential-misses-kclause.csv", system_feature_rows(potential_misses_kclause), ["system", "config"])

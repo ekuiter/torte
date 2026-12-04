@@ -618,6 +618,10 @@ define-stages() {
 
     # runs a Jupyter notebook
     run-jupyter-notebook(input=, output=run-jupyter-notebook, payload_file, to=html, options=) {
+        # notebook inputs use stage names as keys, including a single input
+        if [[ -n $input && $input != *=* && $input != *,* ]]; then
+            input="$input=$input"
+        fi
         run \
             --image jupyter \
             --input "$input" \

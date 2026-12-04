@@ -142,13 +142,13 @@ run(image=util, input=, output=, resumable=, command...) {
                 input=${input:-$MAIN_INPUT_KEY=$ROOT_STAGE}
             fi
             # if only one input is given, it is mounted as the main input
-            if [[ -n $input ]] && [[ $input != *=* ]]; then
-                assert-stage-done "$input"
+            if [[ -n $input && $input != *=* && $input != *,* ]]; then
                 input="$MAIN_INPUT_KEY=$input"
             fi
-            input_directories=$(echo "$input" | tr "," "\n")
-            # if several inputs are given, mount them under their respective keys
-            for input_directory_pair in $input_directories; do
+            local input_directories=()
+            IFS=, read -r -a input_directories <<< "$input"
+            # bare entries mount as stage=stage; explicit key=stage entries keep their keys
+            for input_directory_pair in "${input_directories[@]}"; do
                 local key=${input_directory_pair%%=*}
                 local input_directory=${input_directory_pair##*=}
                 if [[ -z $key ]] || [[ -z $input_directory ]]; then
