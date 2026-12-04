@@ -156,13 +156,13 @@ define-stages() {
             --timeout "$timeout"
     }
 
-    # prepares a common parsing-compatible input for CNF comparisons
-    filter-model-constraints(input=extract-kconfig-models, output=filter-model-constraints) {
+    # escapes atom names consistently before comparing CNF transformations
+    escape-model-constraints(input=extract-kconfig-models, output=escape-model-constraints) {
         run \
             --image util \
             --input "$input" \
             --output "$output" \
-            --command filter-model-constraints
+            --command escape-model-constraints
     }
 
     # transforms model files with FeatJAR
