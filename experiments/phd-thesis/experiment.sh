@@ -495,7 +495,7 @@ experiment-stages-6-differences() {
     remove-duplicate-files --file-field model_file
     compute-file-pairs \
         --file-field model_file \
-        --group-field system
+        --group-field extractor_system
 
     # compute differences between feature models using clausy
     # (see details on the evaluation runs in src/docker/clausy/scripts/evaluate_diff.sh)
@@ -504,5 +504,6 @@ experiment-stages-6-differences() {
         --iterations "$diff_iterations" \
         --timeout "$diff_timeout" \
         --attempts "$diff_attempts" \
-        --group-field system
+        --group-field extractor_system \
+        --jobs "$JOBS_HARD"
 }

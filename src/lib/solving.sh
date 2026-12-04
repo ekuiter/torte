@@ -364,14 +364,60 @@ mount-for-diff(input=extract-kconfig-models, pair_input=compute-file-pairs, vari
 }
 
 # diffs pairs of feature model files using clausy
-# iterates over pairs from the pairs stage, calling evaluate_diff.sh for each pair
-# evaluate_diff.sh manages its own CSV header, timing, and multi-row output
-# if attempts is set and that many consecutive pairs in a group all timed out, skip remaining pairs in that group
-diff-with-clausy(file_field, timeout=0, attempts=, group_field=, variable_map_field=) {
-    local left_field="left_${file_field}"
-    local right_field="right_${file_field}"
+# evaluate_diff.sh provides the CSV header, timing, and multi-row output
+diff-with-clausy(file_field, timeout=0, attempts=, group_field=, variable_map_field=, jobs=1) {
+    assert-command parallel flock
     local pair_csv
     pair_csv="$(input-csv "$PAIR_INPUT_KEY")"
+    if ! [[ -s $(output-csv) ]]; then
+        scripts/evaluate_diff.sh --header-only > "$(output-csv)"
+    fi
+    # a shared attempt history must remain sequential when no grouping field is given
+    if [[ $jobs -eq 1 ]] || [[ -z $group_field ]]; then
+        diff-file-pairs \
+            --pair-csv "$pair_csv" \
+            --file-field "$file_field" \
+            --timeout "$timeout" \
+            --attempts "$attempts" \
+            --group-field "$group_field" \
+            --variable-map-field "$variable_map_field"
+        return
+    fi
+
+    # preserve pair order within each independent attempt history
+    local group_directory group_index parallel_status=0
+    group_directory=$(mktemp -d)
+    group_index=$(table-field-index "$pair_csv" "$group_field")
+    # keep the awk if brace on its own line so the bash preprocessor leaves it alone
+    awk -F, -v directory="$group_directory" -v field="$group_index" '
+        NR == 1 { header = $0; next }
+        {
+            group = $field
+            if (!(group in files))
+            {
+                files[group] = directory "/" count++ ".csv"
+                print header > files[group]
+                close(files[group])
+            }
+            print >> files[group]
+            close(files[group])
+        }
+    ' "$pair_csv"
+    find "$group_directory" -type f | sort -V \
+        | parallel -q -j "$jobs" "$SRC_DIRECTORY/main.sh" \
+        diff-file-pairs --pair-csv "{}" --file-field "$file_field" \
+        --timeout "$timeout" --attempts "$attempts" --group-field "$group_field" \
+        --variable-map-field "$variable_map_field" || parallel_status=$?
+    rm-safe "$group_directory"
+    return "$parallel_status"
+}
+
+# iterates over ordered pairs, calling evaluate_diff.sh for each pair
+# evaluate_diff.sh manages timing and multi-row output for each pair
+# if attempts is set and that many consecutive pairs in a group all timed out, skip remaining pairs in that group
+diff-file-pairs(pair_csv, file_field, timeout=0, attempts=, group_field=, variable_map_field=) {
+    local left_field="left_${file_field}"
+    local right_field="right_${file_field}"
     local left_files right_files group_values=() variable_map_files=()
     readarray -t left_files < <(table-field "$pair_csv" "$left_field")
     readarray -t right_files < <(table-field "$pair_csv" "$right_field")
@@ -380,9 +426,6 @@ diff-with-clausy(file_field, timeout=0, attempts=, group_field=, variable_map_fi
     fi
     if [[ -n $attempts ]] && [[ -n $group_field ]]; then
         readarray -t group_values < <(table-field "$pair_csv" "$group_field")
-    fi
-    if [[ ${#left_files[@]} -eq 0 ]]; then
-        scripts/evaluate_diff.sh --header-only > "$(output-csv)"
     fi
     for ((i=0; i<${#left_files[@]}; i++)); do
         local left_file="${left_files[$i]}"
@@ -425,7 +468,7 @@ diff-with-clausy(file_field, timeout=0, attempts=, group_field=, variable_map_fi
             log "" "$(echo-progress diff)"
         fi
 
-        local tmp_csv
+        local tmp_csv csv_rows
         tmp_csv=$(mktemp)
         [[ -z $variable_map_path || -f $variable_map_path ]] \
             || error "Variable map not found: $variable_map_path"
@@ -451,10 +494,11 @@ diff-with-clausy(file_field, timeout=0, attempts=, group_field=, variable_map_fi
             fi
         fi
 
-        if ! [[ -s $(output-csv) ]]; then
-            head -n1 "$tmp_csv" > "$(output-csv)"
+        # append all rows for a pair under one lock
+        csv_rows=$(tail -n +2 "$tmp_csv" | sed "s|$(input-directory)/||g")
+        if [[ -n $csv_rows ]]; then
+            append-atomically "$(output-csv)" "$csv_rows"
         fi
-        tail -n +2 "$tmp_csv" | sed "s|$(input-directory)/||g" >> "$(output-csv)"
         rm-safe "$tmp_csv"
 
         if [[ -z $dry_run ]]; then

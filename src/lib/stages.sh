@@ -642,7 +642,7 @@ define-stages() {
     }
 
     # diffs pairs of feature model files using clausy
-    diff-with-clausy(file_field, input=, pair_input=, variable_map_input=, output=diff-with-clausy, iterations=1, iteration_field=, timeout=0, attempts=, group_field=, variable_map_field=) {
+    diff-with-clausy(file_field, input=, pair_input=, variable_map_input=, output=diff-with-clausy, iterations=1, iteration_field=, timeout=0, attempts=, group_field=, variable_map_field=, jobs=1) {
         iterate \
             --iterations "$iterations" \
             --iteration-field "$iteration_field" \
@@ -656,7 +656,8 @@ define-stages() {
             --timeout "$timeout" \
             --attempts "$attempts" \
             --group-field "$group_field" \
-            --variable-map-field "$variable_map_field"
+            --variable-map-field "$variable_map_field" \
+            --jobs "$jobs"
     }
 
     # build the given image, if necessary
