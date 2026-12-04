@@ -206,13 +206,13 @@ experiment-stages() {
 
     # finally, execute the chapter notebook to generate plots and tables
     # run-jupyter-notebook \
-    #     --input transform=transform-to-dimacs,sat=solve-sat,sharp=solve-sharp-sat \
+    #     --input transform-to-dimacs,solve-sat,solve-sharp-sat \
     #     --payload-file evaluation.ipynb
     # run-jupyter-notebook \
-    #     --input read-linux-architectures=read-linux-architectures,read-configs=read-configs,kconfig=extract-kconfig-models,model_to_uvl_featureide=transform-to-uvl,model_to_smt_z3=transform-to-dimacs,dimacs=transform-to-dimacs,backbone-dimacs=transform-dimacs-to-backbone-dimacs,solve_model-count=solve-sharp-sat,compute-feature-statistics=compute-feature-statistics \
+    #     --input read-statistics,read-linux-architectures,read-configs,extract-kconfig-models,transform-to-dimacs,transform-dimacs-to-backbone-dimacs,solve-sharp-sat,compute-feature-statistics \
     #     --payload-file evaluation.ipynb
     # run-jupyter-notebook \
-    #     --input dimacs=transform-to-dimacs,solve_model-satisfiable=solve-sat \
+    #     --input transform-to-dimacs,solve-sat \
     #     --payload-file evaluation.ipynb
 }
 
