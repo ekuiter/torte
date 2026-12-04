@@ -266,8 +266,12 @@ experiment-stages-3b-transformation() {
         mcc-2026/ganak.sh,solver,sharp-sat-mcc22
     )
 
-    # transform extracted feature models into CNF
+    # exclude parsing differences from the CNF comparison (see filter_model_constraints.py)
+    filter-model-constraints
+
+    # transform filtered models into CNF
     transform-to-dimacs \
+        --input filter-model-constraints \
         --with-featureide "$transform_iterations" \
         --with-kconfigreader "$transform_iterations" \
         --with-z3 "$transform_iterations" \
@@ -275,10 +279,12 @@ experiment-stages-3b-transformation() {
         --clausy-options "-t cnf-tseitin" \
         --timeout "$transform_timeout" \
         --jobs "$JOBS_HARD"
-    join-into extract-kconfig-models transform-to-dimacs
+    join-into filter-model-constraints transform-to-dimacs
 
     # prepare feature samples for later solving
-    compute-constrained-features --jobs "$JOBS_MISC"
+    compute-constrained-features \
+        --input filter-model-constraints \
+        --jobs "$JOBS_MISC"
     filter-dimacs-features \
         --input compute-constrained-features \
         --extension constrained.features \

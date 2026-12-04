@@ -156,6 +156,15 @@ define-stages() {
             --timeout "$timeout"
     }
 
+    # prepares a common parsing-compatible input for CNF comparisons
+    filter-model-constraints(input=extract-kconfig-models, output=filter-model-constraints) {
+        run \
+            --image util \
+            --input "$input" \
+            --output "$output" \
+            --command filter-model-constraints
+    }
+
     # transforms model files with FeatJAR
     transform-with-featjar(transformer, output_extension, input=extract-kconfig-models, command=transform-with-featjar, timeout=0, jobs=1, iterations=1, iteration_field=) {
         # shellcheck disable=SC2128

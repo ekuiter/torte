@@ -193,6 +193,13 @@ transform-dimacs-to-backbone-dimacs-with(transformer, input_extension=dimacs, ou
         "$jobs"
 }
 
+# removes constraints interpreted differently by the CNF input readers
+filter-model-constraints() {
+    python3 "$DOCKER_SRC_DIRECTORY/docker/util/filter_model_constraints.py" \
+        --input "$(input-directory)" \
+        --output "$(output-directory)"
+}
+
 # computes all features mentioned in an extractor's intermediate files
 # outputs a .model.features file, which has one feature per line, stripped of the CONFIG_ prefix
 # unfortunately, this is not necessarily identical to the .features file created during extraction by the extractor
