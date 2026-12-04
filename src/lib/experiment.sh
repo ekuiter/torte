@@ -3,8 +3,8 @@
 
 ORIGINAL_EXPERIMENT_FILE= # original experiment file path, required for finding payload files
 
-# where to store the preprocessed experiment file
-SRC_EXPERIMENT_DIRECTORY=$SRC_DIRECTORY/experiment
+# each invocation owns a snapshot of the experiment shared only with its passes and containers
+SRC_EXPERIMENT_DIRECTORY=$SRC_DIRECTORY/experiment/$TORTE_EXPERIMENT_CONTEXT/experiment
 SRC_EXPERIMENT_FILE=$SRC_EXPERIMENT_DIRECTORY/experiment.sh
 
 # returns the path to a given experiment file
@@ -143,8 +143,12 @@ compile-restrictions(restrictions_file) {
     echo
 }
 
-# prepares an experiment by loading its file
-# this has no effect besides defining (global) variables and functions
+# removes the snapshot and compiled experiment owned by this invocation
+cleanup-experiment-context() {
+    rm-safe "$EXPERIMENT_CONTEXT_DIRECTORY" "$EXPERIMENT_CONTEXT_GEN_DIRECTORY"
+}
+
+# prepares an experiment by loading its file and payloads into a private snapshot
 load-experiment(experiment_file=default) {
     if is-host; then
         experiment_file=$(experiment-file "$experiment_file")
@@ -152,8 +156,16 @@ load-experiment(experiment_file=default) {
             error-help "Please provide an experiment in $experiment_file."
         fi
         ORIGINAL_EXPERIMENT_FILE=$experiment_file
-        if [[ ! $experiment_file -ef $SRC_EXPERIMENT_FILE ]]; then
-            rm-safe "$SRC_EXPERIMENT_DIRECTORY"
+        if [[ -z $TORTE_EXPERIMENT_CONTEXT ]] || [[ ! $experiment_file -ef $SRC_EXPERIMENT_FILE ]]; then
+            mkdir -p "$SRC_DIRECTORY/experiment"
+            EXPERIMENT_CONTEXT_DIRECTORY=$(mktemp -d "$SRC_DIRECTORY/experiment/run.XXXXXX")
+            EXPERIMENT_CONTEXT_DIRECTORY=$(realpath "$EXPERIMENT_CONTEXT_DIRECTORY")
+            chmod 0755 "$EXPERIMENT_CONTEXT_DIRECTORY" # allow non-root containers to read payloads
+            TORTE_EXPERIMENT_CONTEXT=${EXPERIMENT_CONTEXT_DIRECTORY##*/}
+            EXPERIMENT_CONTEXT_GEN_DIRECTORY=$(realpath "$GEN_DIRECTORY")/experiment/$TORTE_EXPERIMENT_CONTEXT
+            SRC_EXPERIMENT_DIRECTORY=$SRC_DIRECTORY/experiment/$TORTE_EXPERIMENT_CONTEXT/experiment
+            SRC_EXPERIMENT_FILE=$SRC_EXPERIMENT_DIRECTORY/experiment.sh
+            trap cleanup-experiment-context EXIT
             mkdir -p "$SRC_EXPERIMENT_DIRECTORY"
             cp "$experiment_file" "$SRC_EXPERIMENT_FILE"
         fi
@@ -299,7 +311,8 @@ command-run() {
         # if we are just starting out with a multi-pass experiment, run all its passes recursively
         for pass in "${PASSES[@]}"; do
             log "$pass" "$(echo-progress run)"
-            PASS="$pass" TORTE_BANNER_PRINTED=y "$TOOL_SCRIPT" "$SRC_EXPERIMENT_FILE"
+            PASS="$pass" TORTE_BANNER_PRINTED=y TORTE_EXPERIMENT_CONTEXT="$TORTE_EXPERIMENT_CONTEXT" \
+                "$TOOL_SCRIPT" "$SRC_EXPERIMENT_FILE"
             FORCE_NEW_LOG=y
             log "" "$(echo-done)"
         done
