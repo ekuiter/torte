@@ -128,18 +128,10 @@ def style_legend(fig, position="topleft", xshift=0, yshift=0):
         fig.update_layout(showlegend=False)
     return fig
 
-def style_box(fig, legend_position="topleft", xshift=0, yshift=0, transparent=True, fill_alpha=0.75):
-    """Apply thesis box-plot styling, optionally retaining colored fills."""
-    if transparent:
-        fig.update_traces(fillcolor="rgba(0,0,0,0)")
-    else:
-        for trace in fig.data:
-            color = getattr(getattr(trace, "marker", None), "color", None)
-            if isinstance(color, str) and color.startswith("#") and len(color) == 7:
-                red, green, blue = (int(color[index:index + 2], 16) for index in (1, 3, 5))
-                trace.fillcolor = f"rgba({red},{green},{blue},{fill_alpha})"
-    fig.update_traces(line_width=1)
-    fig.update_traces(marker_size=2)
+def style_box(fig, legend_position="topleft", xshift=0, yshift=0):
+    """Apply shared outline boxes, thin whiskers, and small outlier markers."""
+    fig.update_traces(fillcolor="rgba(0,0,0,0)", line_width=1, marker_size=2,
+                      selector=dict(type="box"))
     fig.update_layout(font_family=FONT_FAMILY)
     return style_legend(fig, legend_position, xshift, yshift)
 
@@ -242,10 +234,13 @@ def show(fig, name=None, width=1000, height=500, margin=None, figures_directory=
         return fig
 
 
-TRANSFORMER_ORDER = ["FeatureIDE", "Z3", "KConfigReader", "clausy"]
-TRANSFORMER_COLOR_MAP = dict(zip(TRANSFORMER_ORDER, [
-    COLOR["orange"], COLOR["sky_blue"], COLOR["reddish_purple"], COLOR["bluish_green"],
-]))
+TRANSFORMER_ORDER = ["FeatureIDE", "KConfigReader", "clausy", "Z3"]
+TRANSFORMER_COLOR_MAP = {
+    "FeatureIDE": COLOR["orange"],
+    "KConfigReader": COLOR["reddish_purple"],
+    "clausy": COLOR["bluish_green"],
+    "Z3": COLOR["sky_blue"],
+}
 EXTRACTOR_SHORT_LABELS = {"KConfigReader": "KCR", "KClause": "KCl"}
 
 
