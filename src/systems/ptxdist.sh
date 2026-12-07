@@ -63,6 +63,8 @@ generate-ptxdist-kconfig-sections() {
         export PTXDIST_KGEN_DIR=$PTXDIST_TEMPDIR/kgen
         export PTX_KGEN_DIR=$PTXDIST_KGEN_DIR
 
+        # old helpers expand *.in against the checkout root before calling find
+        sed -i 's/-name \*\.in /-name "*.in" /g' scripts/lib/ptxd_lib_kgen.sh
         source scripts/lib/ptxd_lib_kgen.sh
         ptxd_kgen ptx
 

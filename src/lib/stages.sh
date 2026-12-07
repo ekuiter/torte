@@ -156,7 +156,7 @@ define-stages() {
             --timeout "$timeout"
     }
 
-    # escapes atom names consistently before comparing CNF transformations
+    # encodes variable names before comparing CNF transformations
     escape-model-constraints(input=extract-kconfig-models, output=escape-model-constraints) {
         run \
             --image util \
@@ -217,7 +217,9 @@ define-stages() {
     # this allows to flexibly enable (repeated or single iterations of) the desired CNF transformations
     # some of these transformations are fully deterministic and need not be iterated (e.g., Z3), while KConfigReader is NOT deterministic
     # FeatJAR is disabled by default, because it is experimental
-    transform-to-dimacs(input=extract-kconfig-models, output=transform-to-dimacs, timeout=0, jobs=1, iteration_field=, with_featureide=, with_featjar=, with_kconfigreader=, with_z3=, with_clausy=, clausy_options=) {
+    transform-to-dimacs(input=extract-kconfig-models, output=transform-to-dimacs, timeout=0, jobs=1, iteration_field=, with_featureide=, with_featjar=, with_kconfigreader=, with_z3=, with_clausy=, clausy_options=, format_timeout=) {
+        # allow input preparation a separate budget without changing CNF transformation limits
+        format_timeout=${format_timeout:-$timeout}
         if [[ -z $with_featureide ]] && [[ -z $with_featjar ]] && [[ -z $with_kconfigreader ]] && [[ -z $with_z3 ]] && [[ -z $with_clausy ]]; then
             with_featureide=y
             with_featjar=n
@@ -266,7 +268,7 @@ define-stages() {
                 --transformer transform-to-model-with-featureide \
                 --output-extension featureide.model \
                 --input "$input" \
-                --timeout "$timeout" \
+                --timeout "$format_timeout" \
                 --jobs "$jobs"
             # Plaisted-Greenbaum CNF tranformation with KConfigReader (preserves satisfiability, but not model count)
             iterate \
@@ -291,7 +293,7 @@ define-stages() {
                 --transformer transform-to-smt-with-z3 \
                 --output-extension smt \
                 --input "$input" \
-                --timeout "$timeout" \
+                --timeout "$format_timeout" \
                 --jobs "$jobs"
             # Tseitin CNF tranformation with Z3 (preserves satisfiability and model count)
             iterate \
@@ -438,9 +440,11 @@ define-stages() {
     }
 
     # gather detailed feature information from KConfig-extracted feature models and Z3-produced backbone DIMACS
-    compute-feature-statistics(models_input=extract-kconfig-models, configs_input=read-configs, unconstrained_features_input=compute-unconstrained-features, backbone_dimacs_input=transform-dimacs-to-backbone-dimacs, backbone_features_input=compute-backbone-features, output=compute-feature-statistics) {
+    compute-feature-statistics(models_input=extract-kconfig-models, configs_input=read-configs, unconstrained_features_input=compute-unconstrained-features, backbone_dimacs_input=transform-dimacs-to-backbone-dimacs, backbone_features_input=compute-backbone-features, variable_name_map_input=, output=compute-feature-statistics) {
+        local inputs="models=$models_input,configs=$configs_input,unconstrained_features=$unconstrained_features_input,backbone_dimacs=$backbone_dimacs_input,backbone_features=$backbone_features_input"
+        [[ -n $variable_name_map_input ]] && inputs+=",variable_name_map=$variable_name_map_input"
         run \
-            --input "models=$models_input,configs=$configs_input,unconstrained_features=$unconstrained_features_input,backbone_dimacs=$backbone_dimacs_input,backbone_features=$backbone_features_input" \
+            --input "$inputs" \
             --output "$output" \
             --command compute-feature-statistics
     }

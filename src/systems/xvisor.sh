@@ -27,7 +27,6 @@ kconfig-pre-binding-hook-xvisor(system, revision, lkc_directory=) {
     if [[ $system == xvisor ]]; then
         [[ -d tools/openconf ]] || return
         write-xvisor-minimal-lkc-target
-        patch-xvisor-kextractor-prefix
 
         # create missing header file before conf.c is replaced
         (
@@ -47,12 +46,6 @@ EOF
             fi
         )
     fi
-}
-
-patch-xvisor-kextractor-prefix() {
-    # xvisor already declares symbols as CONFIG_FOO
-    # do not let kextractor emit CONFIG_CONFIG_FOO
-    perl -pi -e 's/static char \*config_prefix = "CONFIG_";/static char *config_prefix = "";/' tools/openconf/conf.c
 }
 
 write-xvisor-minimal-lkc-target() {

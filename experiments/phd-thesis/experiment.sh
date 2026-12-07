@@ -225,6 +225,7 @@ experiment-stages-3a-extraction() {
 experiment-stages-3b-transformation() {
     local transform_iterations=3 # number of iterations for CNF transformation
     local transform_timeout=180 # timeout for CNF transformation in seconds
+    local format_timeout=1200 # timeout for intermediate input-format conversion
     local solve_timeout=300 # timeout for model counting in seconds
     local sample_num_features=3 # number of randomly sampled feature queries
     local sample_seed=20261026 # fixed seed for reproducible random samples
@@ -266,7 +267,7 @@ experiment-stages-3b-transformation() {
         mcc-2026/ganak.sh,solver,sharp-sat-mcc22
     )
 
-    # preserve constraints while escaping atom names consistently for every reader
+    # preserve constraints and variable names across CNF transformations
     escape-model-constraints
 
     # transform prepared models into CNF
@@ -277,6 +278,7 @@ experiment-stages-3b-transformation() {
         --with-z3 "$transform_iterations" \
         --with-clausy "$transform_iterations" \
         --clausy-options "-t cnf-tseitin" \
+        --format-timeout "$format_timeout" \
         --timeout "$transform_timeout" \
         --jobs "$JOBS_HARD"
     join-into escape-model-constraints transform-to-dimacs
@@ -343,8 +345,12 @@ experiment-stages-4-configurability(is_linux) {
         mcc-2022/SharpSAT-td+Arjun/SharpSAT-td+Arjun.sh,solver,sharp-sat-mcc22
     )
 
+    # preserve constraints and variable names across CNF transformations
+    escape-model-constraints
+
     # transform extracted feature models into CNF
     transform-to-dimacs \
+        --input escape-model-constraints \
         --with-z3 y \
         --timeout "$transform_timeout" \
         --jobs "$JOBS_HARD"
@@ -380,7 +386,7 @@ experiment-stages-4-configurability(is_linux) {
 
     # read generic Kconfig declarations and derive reusable feature statistics
     read-configs
-    compute-feature-statistics
+    compute-feature-statistics --variable-name-map-input escape-model-constraints
 
     # read additional Linux-specific information for later analysis
     if [[ $is_linux == y ]]; then
@@ -404,27 +410,27 @@ experiment-stages-5-scalability(is_linux) {
     local solve_iterations=3 # number of iterations for SAT solving
 
     local solver_specs=(
-        sat-competition/02-zchaff,solver,sat
-        sat-competition/03-Forklift,solver,sat
-        sat-competition/04-zchaff,solver,sat
-        sat-competition/05-SatELiteGTI.sh,solver,sat
-        sat-competition/06-MiniSat,solver,sat
-        sat-competition/07-RSat.sh,solver,sat
-        sat-competition/08-MiniSat,solver,sat
-        sat-competition/09-precosat,solver,sat
-        sat-competition/10-CryptoMiniSat,solver,sat
-        sat-competition/11-glucose.sh,solver,sat
-        sat-competition/12-glucose.sh,solver,sat
-        sat-competition/13-lingeling-aqw,solver,sat
-        sat-competition/14-lingeling-ayv,solver,sat
-        sat-competition/15-abcdSAT,solver,sat
-        sat-competition/16-MapleCOMSPS_DRUP,solver,sat
-        sat-competition/17-Maple_LCM_Dist,solver,sat
-        sat-competition/18-MapleLCMDistChronoBT,solver,sat
-        sat-competition/19-MapleLCMDiscChronoBT-DL-v3,solver,sat
-        sat-competition/20-Kissat-sc2020-sat,solver,sat
-        sat-competition/21-Kissat_MAB,solver,sat
-        sat-competition/22-kissat_MAB-HyWalk,solver,sat
+        sat-museum/limmat-2002,solver,sat
+        sat-museum/berkmin-2003.sh,solver,sat
+        sat-museum/zchaff-2004,solver,sat
+        sat-museum/satelite-gti-2005.sh,solver,sat
+        sat-museum/minisat-2006,solver,sat
+        sat-museum/rsat-2007.sh,solver,sat
+        sat-museum/minisat-2008,solver,sat
+        sat-museum/precosat-2009,solver,sat
+        sat-museum/cryptominisat-2010,solver,sat
+        sat-museum/glucose-2011.sh,solver,sat
+        sat-museum/glucose-2012.sh,solver,sat
+        sat-museum/lingeling-2013,solver,sat
+        sat-museum/lingeling-2014,solver,sat
+        sat-museum/abcdsat-2015.sh,solver,sat
+        sat-museum/maple-comsps-drup-2016,solver,sat
+        sat-museum/maple-lcm-dist-2017,solver,sat
+        sat-museum/maple-lcm-dist-cb-2018,solver,sat
+        sat-museum/maple-lcm-disc-cb-dl-v3-2019,solver,sat
+        sat-museum/kissat-2020,solver,sat
+        sat-museum/kissat-mab-2021,solver,sat
+        sat-museum/kissat-mab-hywalk-2022,solver,sat
         sat-competition/23-sbva_cadical.sh,solver,sat
         sat-competition/24-kissat-sc2024,solver,sat
         sat-competition/25-AE_kissat2025_MAB,solver,sat
@@ -436,33 +442,37 @@ experiment-stages-5-scalability(is_linux) {
 
     if [[ $is_linux == y ]]; then
         solver_specs+=(
-            sat-museum/limmat-2002,solver,sat
-            sat-museum/berkmin-2003.sh,solver,sat
-            sat-museum/zchaff-2004,solver,sat
-            sat-museum/satelite-gti-2005.sh,solver,sat
-            sat-museum/minisat-2006,solver,sat
-            sat-museum/rsat-2007.sh,solver,sat
-            sat-museum/minisat-2008,solver,sat
-            sat-museum/precosat-2009,solver,sat
-            sat-museum/cryptominisat-2010,solver,sat
-            sat-museum/glucose-2011.sh,solver,sat
-            sat-museum/glucose-2012.sh,solver,sat
-            sat-museum/lingeling-2013,solver,sat
-            sat-museum/lingeling-2014,solver,sat
-            sat-museum/abcdsat-2015.sh,solver,sat
-            sat-museum/maple-comsps-drup-2016,solver,sat
-            sat-museum/maple-lcm-dist-2017,solver,sat
-            sat-museum/maple-lcm-dist-cb-2018,solver,sat
-            sat-museum/maple-lcm-disc-cb-dl-v3-2019,solver,sat
-            sat-museum/kissat-2020,solver,sat
-            sat-museum/kissat-mab-2021,solver,sat
-            sat-museum/kissat-mab-hywalk-2022,solver,sat
+            sat-competition/02-zchaff,solver,sat
+            sat-competition/03-Forklift,solver,sat
+            sat-competition/04-zchaff,solver,sat
+            sat-competition/05-SatELiteGTI.sh,solver,sat
+            sat-competition/06-MiniSat,solver,sat
+            sat-competition/07-RSat.sh,solver,sat
+            sat-competition/08-MiniSat,solver,sat
+            sat-competition/09-precosat,solver,sat
+            sat-competition/10-CryptoMiniSat,solver,sat
+            sat-competition/11-glucose.sh,solver,sat
+            sat-competition/12-glucose.sh,solver,sat
+            sat-competition/13-lingeling-aqw,solver,sat
+            sat-competition/14-lingeling-ayv,solver,sat
+            sat-competition/15-abcdSAT,solver,sat
+            sat-competition/16-MapleCOMSPS_DRUP,solver,sat
+            sat-competition/17-Maple_LCM_Dist,solver,sat
+            sat-competition/18-MapleLCMDistChronoBT,solver,sat
+            sat-competition/19-MapleLCMDiscChronoBT-DL-v3,solver,sat
+            sat-competition/20-Kissat-sc2020-sat,solver,sat
+            sat-competition/21-Kissat_MAB,solver,sat
+            sat-competition/22-kissat_MAB-HyWalk,solver,sat
         )
     fi
+
+    # preserve variable names across both CNF transformations
+    escape-model-constraints
 
     # transform extracted feature models into CNF
     # we don't iterate Z3 because it is fully deterministic
     transform-to-dimacs \
+        --input escape-model-constraints \
         --with-kconfigreader "$iterations" \
         --with-z3 y \
         --timeout "$transform_timeout" \

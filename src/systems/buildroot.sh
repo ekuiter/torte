@@ -6,6 +6,10 @@ define-system \
     --system buildroot \
     --sample-branch master
 
+define-config-source \
+    --system buildroot \
+    --globs ':(glob)**/Config.*'
+
 add-buildroot-system() {
     add-hook-step kconfig-pre-binding-hook kconfig-pre-binding-hook-buildroot
     add-hook-step kclause-post-binding-hook kclause-post-binding-hook-buildroot

@@ -9,6 +9,10 @@ define-system \
     --lkc-directory config/scripts/config \
     --sample-branch main
 
+define-config-source \
+    --system axtls \
+    --globs ':(glob)**/BigIntConfig.in'
+
 add-axtls-system() {
     add-hook-step configfix-pre-extraction-hook configfix-pre-extraction-hook-axtls
     add-system --system axtls --url "$AXTLS_URL"

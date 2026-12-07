@@ -12,6 +12,10 @@ define-system \
     --lkc-directory scripts/kconfig \
     --sample-branch master
 
+define-config-source \
+    --system embtoolkit \
+    --globs ':(glob)**/*.kconfig'
+
 add-embtoolkit-system() {
     add-hook-step kconfig-pre-binding-hook kconfig-pre-binding-hook-embtoolkit
     add-hook-step kclause-post-binding-hook kclause-post-binding-hook-embtoolkit

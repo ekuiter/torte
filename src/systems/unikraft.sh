@@ -8,7 +8,7 @@ define-system \
     --lkc-directory support/kconfig \
     --lkc-target torte-conf \
     --lkc-output-directory build/kconfig \
-    --environment CONFIG_=CONFIG_,KCONFIG_CONFIG=.config,KCONFIG_AUTOCONFIG=build/kconfig/auto.conf,KCONFIG_AUTOHEADER=build/include/uk/bits/config.h,KCONFIG_TRISTATE=build/kconfig/tristate.config,HOST_ARCH=x86_64,BUILD_DIR=build,UK_BASE=.,UK_APP=.,UK_CONFIG=.config,UK_FULLVERSION=0,UK_CODENAME=,UK_ARCH=x86_64,KCONFIG_DIR=build/kconfig,KCONFIG_LIB_BASE=lib,KCONFIG_ELIB_DIRS=,KCONFIG_PLAT_BASE=plat,KCONFIG_EPLAT_DIRS=,KCONFIG_DRIV_BASE=drivers,KCONFIG_EAPP_DIR=,KCONFIG_EXCLUDEDIRS=,UK_NAME=unikraft,HOSTCC=gcc,HOSTCXX=g++,CC=gcc \
+    --environment CONFIG_=CONFIG_,KCONFIG_CONFIG=.config,KCONFIG_AUTOCONFIG=build/kconfig/auto.conf,KCONFIG_AUTOHEADER=build/include/uk/bits/config.h,KCONFIG_TRISTATE=build/kconfig/tristate.config,HOST_ARCH=x86_64,BUILD_DIR=build,UK_BASE=.,UK_APP=.,UK_CONFIG=.config,UK_FULLVERSION=0,UK_CODENAME=,UK_ARCH=x86_64,KCONFIG_DIR=build/kconfig,KCONFIG_PLAT_IN=build/kconfig/plat.in,KCONFIG_LIB_IN=build/kconfig/lib.in,KCONFIG_APP_IN=build/kconfig/app.in,KCONFIG_LIB_BASE=lib,KCONFIG_ELIB_DIRS=,KCONFIG_PLAT_BASE=plat,KCONFIG_EPLAT_DIRS=,KCONFIG_DRIV_BASE=drivers,KCONFIG_EAPP_DIR=,KCONFIG_EXCLUDEDIRS=,UK_NAME=unikraft,HOSTCC=gcc,HOSTCXX=g++,CC=gcc \
     --sample-branch staging
 
 define-config-source \

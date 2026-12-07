@@ -36,6 +36,10 @@ The command-line arguments point to stage directories, not individual files:
 * ``--backbone-features/output.csv`` maps ``backbone.dimacs_file`` to
   ``backbone.features_file``.
 
+When constraints were escaped before CNF conversion, ``--variable-name-map`` supplies
+``output.variable-name-map.csv``. Variable and backbone names are decoded per model
+before feature classification; unconstrained features keep their original names.
+
 The DIMACS input must be produced by the Z3 transformation.  Variable
 classification relies on Z3's ``k!`` prefix for Tseitin auxiliaries and is not
 valid for DIMACS files produced by other transformers.
@@ -141,7 +145,7 @@ def write_csv(path, rows, fieldnames):
 
 
 def read_features(path):
-    """Read one feature per line and normalize an optional CONFIG_ prefix.
+    """Read one feature per line, preserving the original Kconfig symbol name.
 
     Backbone files retain their ``+`` or ``-`` prefix because that polarity is
     required for core/dead classification.
@@ -154,8 +158,6 @@ def read_features(path):
             feature = line.strip()
             if not feature:
                 continue
-            if feature.startswith("CONFIG_"):
-                feature = feature[len("CONFIG_") :]
             features.add(feature)
     return features
 
@@ -237,12 +239,13 @@ def require_artifact_groups(groups, example_limit=3):
         raise FileNotFoundError("Missing referenced stage artifacts:\n- " + "\n- ".join(errors))
 
 
-def read_dimacs_variables(path):
+def read_dimacs_variables(path, variable_name_map=None, config_features=()):
     """Split a Z3 DIMACS comment map into all, semantic, and feature variables.
 
     Z3's Tseitin auxiliaries (``k!``) are removed from the semantic set.
     Constants, comparison predicates, visibility helpers, and module companions
-    are then removed to obtain the feature-variable set.
+    are then removed to obtain the feature-variable set. Declared config names
+    take precedence over these auxiliary-name heuristics.
     """
     all_variable_map = {}
     variable_map = {}
@@ -258,10 +261,11 @@ def read_dimacs_variables(path):
                 continue
             index = int(match.group(1))
             name = match.group(2)
+            name = (variable_name_map or {}).get(name, name)
             all_variable_map[index] = name
             if "k!" not in name:
                 variable_map[index] = name
-                if (
+                if name in config_features or (
                     name != "True"
                     and name != "<unsupported>"
                     and name != "PREDICATE_Compare"
@@ -460,12 +464,25 @@ def main():
         help="compute-backbone-features stage directory",
     )
     parser.add_argument(
+        "--variable-name-map",
+        type=Path,
+        help="optional output.variable-name-map.csv from escape-model-constraints",
+    )
+    parser.add_argument(
         "--log-models",
         action="store_true",
         help="write start/end events for each processed model to stdout",
     )
     parser.add_argument("--output", type=Path, required=True, help="directory for the derived CSV files")
     args = parser.parse_args()
+    variable_name_maps = defaultdict(dict)
+    if args.variable_name_map:
+        for row in read_required_csv(args.variable_name_map, "variable name map", ("model_file", "original_name", "encoded_name")):
+            mapping = variable_name_maps[row["model_file"]]
+            encoded, original = row["encoded_name"], row["original_name"]
+            if encoded in mapping and mapping[encoded] != original:
+                raise ValueError(f"Conflicting variable name mapping for {row['model_file']}: {encoded}")
+            mapping[encoded] = original
 
     # The model and config tables define the observations and the universe of
     # known configuration options.  The generic Kconfig reader infers types for
@@ -586,13 +603,21 @@ def main():
         # non-feature names.
         dimacs_file = backbone_dimacs_map.get(model_file, "")
         dimacs_path = args.backbone_dimacs / dimacs_file if dimacs_file else None
-        all_variables, variables, feature_variables = read_dimacs_variables(dimacs_path)
+        if args.variable_name_map and model_file not in variable_name_maps:
+            raise ValueError(f"Missing variable name mapping for model {model_file}")
+        variable_name_map = variable_name_maps[model_file]
+        all_variables, variables, feature_variables = read_dimacs_variables(dimacs_path, variable_name_map, config_features)
 
         # Signed backbone entries classify feature variables: positive means
         # core (always enabled), negative means dead (always disabled).
         backbone_file = backbone_map.get(dimacs_file, "")
         backbone_path = args.backbone_features / backbone_file if backbone_file else None
         raw_backbone = read_features(backbone_path) if backbone_path else set()
+        raw_backbone = {
+            feature[0] + variable_name_map.get(feature[1:], feature[1:])
+            if feature.startswith(("+", "-")) else feature
+            for feature in raw_backbone
+        }
         core_feature_variables = {feature[1:] for feature in raw_backbone if feature.startswith("+")} & feature_variables
         dead_feature_variables = {feature[1:] for feature in raw_backbone if feature.startswith("-")} & feature_variables
         feature_data_available = bool(dimacs_file and backbone_file)

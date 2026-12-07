@@ -85,7 +85,7 @@ transform-with-featjar(input_extension, output_extension, transformer, timeout=0
     # FeatJAR lazily extracts bundled native solver libraries into a shared directory
     # initialize them once to prevent parallel JVMs from racing to create the same files
     if [[ $jobs -ne 1 ]]; then
-        java -jar "$jar" --help > /dev/null
+        java -Xss64m -jar "$jar" --help > /dev/null
     fi
     transform-files \
         "$(input-csv)" \
@@ -95,6 +95,7 @@ transform-with-featjar(input_extension, output_extension, transformer, timeout=0
         "$(lambda input,output echo java \
             `# setting a lower memory limit is necessary to avoid that the process is killed erroneously` \
             "-Xmx$(process-memory-limit 1)G" \
+            -Xss64m \
             -jar "$jar" \
             --command Transform \
             --timeout "$timeout" \
@@ -193,7 +194,7 @@ transform-dimacs-to-backbone-dimacs-with(transformer, input_extension=dimacs, ou
         "$jobs"
 }
 
-# escapes atom names without removing constraints
+# encodes variable names without removing constraints
 escape-model-constraints() {
     python3 "$DOCKER_SRC_DIRECTORY/docker/util/escape_model_constraints.py" \
         --input "$(input-directory)" \
@@ -312,12 +313,17 @@ compute-features(kind=model, output_extension=, timeout=0, jobs=1) {
 
 # exports feature statistics from Z3-produced DIMACS files to reusable CSV files for evaluation notebooks
 compute-feature-statistics() {
+    local variable_name_map_arguments=()
+    if [[ -d $(input-directory variable_name_map) ]]; then
+        variable_name_map_arguments=(--variable-name-map "$(input-directory variable_name_map)/output.variable-name-map.csv")
+    fi
     python3 "$DOCKER_SRC_DIRECTORY/docker/util/compute_feature_statistics.py" \
         --models "$(input-directory models)" \
         --configs "$(input-directory configs)" \
         --unconstrained-features "$(input-directory unconstrained_features)" \
         --backbone-dimacs "$(input-directory backbone_dimacs)" \
         --backbone-features "$(input-directory backbone_features)" \
+        "${variable_name_map_arguments[@]}" \
         --output "$(output-directory)" \
         --log-models \
         | while IFS=$'\t' read -r event model_file; do

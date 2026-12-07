@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   libssl-dev \
   libelf-dev \
   wget \
+  rsync \
   parallel \
   cmake \
   build-essential \

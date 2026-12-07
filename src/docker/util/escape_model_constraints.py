@@ -151,9 +151,9 @@ def escape_stage(input_directory, output_directory):
         rows = list(reader)
     output_directory.mkdir(parents=True, exist_ok=True)
     results = {}
-    with (output_directory / "output.atom-map.csv").open("w", newline="") as stream:
+    with (output_directory / "output.variable-name-map.csv").open("w", newline="") as stream:
         map_writer = csv.writer(stream, lineterminator="\n")
-        map_writer.writerow(["model_file", "original_atom", "encoded_atom"])
+        map_writer.writerow(["model_file", "original_name", "encoded_name"])
         for row in rows:
             model_file = row["model_file"]
             if not model_file or model_file == "NA" or model_file.endswith("/NA"):

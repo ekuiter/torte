@@ -193,7 +193,8 @@ config-source-mode(system) {
 config-source-globs(system) {
     printf '%s\n' \
         ':(glob)**/Kconfig*' \
-        ':(glob)**/Config.in*'
+        ':(glob)**/Config.in*' \
+        ':(exclude,glob)**/Kconfig-language.txt'
     if [[ -n ${CONFIG_SOURCE_GLOBS[$system]:-} ]]; then
         printf '%s\n' "${CONFIG_SOURCE_GLOBS[$system]}"
     fi

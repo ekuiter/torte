@@ -90,7 +90,9 @@ def read_dataframe(stage=None, dtype=None, usecols=None, file=None, output_direc
     csv_path = Path(path).expanduser() if path is not None else stage_csv(
         stage, file or "output", output_directory, pass_name=pass_name, key=key,
     )
-    df = pd.read_csv(csv_path, dtype=dtype, usecols=usecols, **kwargs)
+    # revisions can be numeric tags or hashes; keep their identity across stage joins
+    csv_dtype = {"revision": "string"} | (dtype or {}) if dtype is None or isinstance(dtype, dict) else dtype
+    df = pd.read_csv(csv_path, dtype=csv_dtype, usecols=usecols, **kwargs)
     if committer_dates and "committer_date_unix" in df:
         df["committer_date"] = pd.to_datetime(pd.to_numeric(df["committer_date_unix"], errors="coerce"), unit="s")
     return df
@@ -121,7 +123,7 @@ def select_systems(data, systems=None):
 def normalize_architectures(data):
     """Preserve explicit architectures; use extraction context only for Linux."""
     data = data.copy()
-    data["architecture"] = data["architecture"].fillna("") if "architecture" in data else ""
+    data["architecture"] = data["architecture"].astype("string").fillna("") if "architecture" in data else ""
     if "context" in data:
         linux = data["system"].eq("linux") & data["architecture"].eq("")
         data.loc[linux, "architecture"] = data.loc[linux, "context"].fillna("")

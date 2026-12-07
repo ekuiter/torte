@@ -6,6 +6,8 @@ RUN apt-get update && apt-get install -y --allow-unauthenticated \
   git \
   openjdk-7-jdk \
   wget \
+  rsync \
+  cmake \
   parallel
 COPY sbt-0.13.6.deb .
 RUN dpkg -i sbt-0.13.6.deb
@@ -67,6 +69,6 @@ RUN git config --global --add safe.directory '*' \
     && git config --global user.name "anon" \
     && git config --global init.defaultBranch main
 
-# increase memory limit and disable assertions
+# configure heap and stack limits and disable assertions
 RUN sed -i 's/java/mem=$1; shift; java/' kconfigreader/run.sh
-RUN sed -i 's/-ea -Xmx3G/-da "-Xmx${mem}G"/' kconfigreader/run.sh
+RUN sed -i 's/-ea -Xmx3G/-da "-Xmx${mem}G"/; s/-Xss10m/-Xss64m/' kconfigreader/run.sh
