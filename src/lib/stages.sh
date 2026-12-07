@@ -156,12 +156,13 @@ define-stages() {
             --timeout "$timeout"
     }
 
-    # encodes variable names before comparing CNF transformations
+    # encodes model variable names to avoid parsing issues in various tools
     escape-model-constraints(input=extract-kconfig-models, output=escape-model-constraints) {
         run \
             --image util \
             --input "$input" \
             --output "$output" \
+            --resumable y \
             --command escape-model-constraints
     }
 

@@ -185,6 +185,10 @@ experiment-stages() {
             --stage extract-kconfig-models \
             --will-resume y \
             --exclude 5a-scalability-linux 5b-scalability-other
+        reuse-stage-from-previous-pass \
+            --stage escape-model-constraints \
+            --will-resume y \
+            --exclude 3a-extraction
     fi
 
     # first, clone the repositories of all analyzed systems
@@ -200,6 +204,11 @@ experiment-stages() {
         --timeout "$extract_timeout" \
         --date-prefix "$(date-format time)"
     join-into read-statistics extract-kconfig-models
+
+    # preserve constraints and variable names across all downstream analyses
+    if ! in-pass 3a-extraction; then
+        escape-model-constraints
+    fi
 
     # move on to the specific computations of each individual pass (implemented below)
     experiment-stages-"$PASS"
@@ -266,9 +275,6 @@ experiment-stages-3b-transformation() {
         mcc-2026/d4/d4.sh,solver.24,sharp-sat
         mcc-2026/ganak.sh,solver,sharp-sat-mcc22
     )
-
-    # preserve constraints and variable names across CNF transformations
-    escape-model-constraints
 
     # transform prepared models into CNF
     transform-to-dimacs \
@@ -344,9 +350,6 @@ experiment-stages-4-configurability(is_linux) {
         mcc-2026/d4/d4.sh,solver.24,sharp-sat
         mcc-2022/SharpSAT-td+Arjun/SharpSAT-td+Arjun.sh,solver,sharp-sat-mcc22
     )
-
-    # preserve constraints and variable names across CNF transformations
-    escape-model-constraints
 
     # transform extracted feature models into CNF
     transform-to-dimacs \
@@ -466,9 +469,6 @@ experiment-stages-5-scalability(is_linux) {
         )
     fi
 
-    # preserve variable names across both CNF transformations
-    escape-model-constraints
-
     # transform extracted feature models into CNF
     # we don't iterate Z3 because it is fully deterministic
     transform-to-dimacs \
@@ -502,14 +502,18 @@ experiment-stages-6-differences() {
     local diff_attempts=3
 
     # prepare for differencing by computing pairs of non-duplicate versions to difference
-    remove-duplicate-files --file-field model_file
+    remove-duplicate-files \
+        --input escape-model-constraints \
+        --file-field model_file
     compute-file-pairs \
+        --input escape-model-constraints \
         --file-field model_file \
         --group-field extractor_system
 
     # compute differences between feature models using clausy
     # (see details on the evaluation runs in src/docker/clausy/scripts/evaluate_diff.sh)
     diff-with-clausy \
+        --input escape-model-constraints \
         --file-field model_file \
         --iterations "$diff_iterations" \
         --timeout "$diff_timeout" \
