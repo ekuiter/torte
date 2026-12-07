@@ -64,6 +64,18 @@ def color_cycle(n):
     """Return ``n`` colors by cycling through the shared colorblind palette."""
     return [COLOR_ORDER[i % len(COLOR_ORDER)] for i in range(n)]
 
+def color_ramp(start, end, count):
+    """Interpolate palette anchors for ordered categories."""
+    first = tuple(int(start[index:index + 2], 16) for index in (1, 3, 5))
+    last = tuple(int(end[index:index + 2], 16) for index in (1, 3, 5))
+    return ["#" + "".join(f"{round(a + (b - a) * index / max(count - 1, 1)):02X}"
+                          for a, b in zip(first, last)) for index in range(count)]
+
+def color_tint(color, white_share):
+    """Mix a palette color with white."""
+    channels = [int(color[index:index + 2], 16) for index in (1, 3, 5)]
+    return "#" + "".join(f"{round(value + (255 - value) * white_share):02X}" for value in channels)
+
 def configure_plotly(template_name="colorblind", base_template="plotly_white"):
     """Install and activate the shared thesis Plotly theme."""
     import plotly.graph_objects as go
@@ -72,6 +84,16 @@ def configure_plotly(template_name="colorblind", base_template="plotly_white"):
     pio.templates[template_name] = go.layout.Template(
         layout_colorway=COLOR_ORDER,
         layout_font_family=FONT_FAMILY,
+        layout_font_color=COLOR["black"],
+        layout_xaxis_gridcolor=COLOR["light_gray"],
+        layout_yaxis_gridcolor=COLOR["light_gray"],
+        layout_xaxis_zerolinecolor=COLOR["gray"],
+        layout_yaxis_zerolinecolor=COLOR["gray"],
+        layout_xaxis_linecolor=COLOR["gray"],
+        layout_yaxis_linecolor=COLOR["gray"],
+        layout_xaxis_tickcolor=COLOR["gray"],
+        layout_yaxis_tickcolor=COLOR["gray"],
+        layout_annotationdefaults=dict(arrowcolor=COLOR["black"], font=dict(color=COLOR["black"])),
     )
     pio.templates.default = f"{base_template}+{template_name}"
     return pio.templates.default
@@ -237,9 +259,9 @@ def show(fig, name=None, width=1000, height=500, margin=None, figures_directory=
 TRANSFORMER_ORDER = ["FeatureIDE", "KConfigReader", "clausy", "Z3"]
 TRANSFORMER_COLOR_MAP = {
     "FeatureIDE": COLOR["orange"],
-    "KConfigReader": COLOR["reddish_purple"],
+    "KConfigReader": COLOR["blue"],
     "clausy": COLOR["bluish_green"],
-    "Z3": COLOR["sky_blue"],
+    "Z3": COLOR["reddish_purple"],
 }
 EXTRACTOR_SHORT_LABELS = {"KConfigReader": "KCR", "KClause": "KCl"}
 
