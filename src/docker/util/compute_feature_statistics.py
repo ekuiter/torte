@@ -591,6 +591,9 @@ def main():
         config_features = configs_by_revision.get((system, revision), set())
         extracted_path = args.models / replace_suffix(model_file, Path(model_file).suffix, ".features")
         extracted_features = read_features(extracted_path)
+        if extractor == KCONFIGREADER_EXTRACTOR:
+            # raw kconfigreader feature lists add CONFIG_ to every symbol
+            extracted_features = {feature.removeprefix("CONFIG_") for feature in extracted_features}
         unconstrained_path = args.unconstrained_features / unconstrained_map.get(model_file, "")
         unconstrained_feature_variables = (
             read_features(unconstrained_path)
